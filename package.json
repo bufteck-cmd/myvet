@@ -1,0 +1,144 @@
+<template>
+  <section class="mv-section">
+    <div class="container">
+      <div class="mv-section__tag">Прайс-лист</div>
+      <h1 class="mv-section__title">Услуги и цены</h1>
+
+      <div class="mv-price-notice">
+        ⚠️ Цены указаны без учёта стоимости медикаментов и перевязочных материалов.
+      </div>
+
+      <!-- Sticky quick nav -->
+      <div class="mv-price-sticky">
+        <div class="dropdown">
+          <button
+            class="btn btn-sm dropdown-toggle"
+            type="button"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            style="background: var(--grad-brand); color:#fff; font-weight:700; border:none; border-radius:100px; padding:.45rem 1.1rem;"
+          >
+            🐾 Быстрый переход
+          </button>
+          <ul class="dropdown-menu" style="border-radius:12px; box-shadow:0 8px 24px rgba(20,38,110,.15); border:1.5px solid #e0e6f7;">
+            <li
+              v-for="(qLink, index) in quickLinks"
+              :key="'ql-' + index"
+            >
+              <a class="dropdown-item" style="font-weight:600; font-size:.88rem;" :href="qLink.link">
+                {{ qLink.value }}
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Price table -->
+      <div class="table-responsive" style="border-radius:16px; overflow:hidden; box-shadow:0 4px 20px rgba(20,38,110,.08); border:1.5px solid #e0e6f7;">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th style="background:var(--grad-brand); color:#fff; font-weight:800; padding:.85rem 1rem; border:none;">Название</th>
+              <th style="background:var(--grad-brand); color:#fff; font-weight:800; padding:.85rem 1rem; border:none; white-space:nowrap;">Цена (сум)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="(row, index) in prices"
+              :key="'pr-' + index"
+            >
+              <!-- Header row -->
+              <template v-if="row.type === 'header'">
+                <td
+                  colspan="2"
+                  :id="'section-' + index"
+                  style="background:linear-gradient(135deg,#14266e,#2e52cc);color:#fff;font-weight:800;font-size:.93rem;padding:.8rem 1rem;border:none;letter-spacing:.02em;"
+                >
+                  {{ getNumbering(row) }} {{ row.value }}
+                </td>
+              </template>
+
+              <!-- Normal row -->
+              <template v-else-if="row.type === 'row'">
+                <td style="padding:.65rem 1rem;">{{ getNumbering(row) }} {{ row.value }}</td>
+                <td style="padding:.65rem 1rem; font-weight:700; color:var(--brand); white-space:nowrap;">{{ formatPrice(row.price!) }}</td>
+              </template>
+
+              <!-- Group label -->
+              <template v-else-if="row.type === 'group' || row.type === 'group-row'">
+                <td
+                  colspan="2"
+                  style="background:#eef1fb;color:#14266e;font-weight:700;font-size:.87rem;padding:.55rem 1rem;"
+                >
+                  {{ getNumbering(row) }} {{ row.value }}
+                </td>
+              </template>
+
+              <!-- Group price exact -->
+              <template v-else-if="row.type === 'group-price'">
+                <td style="padding:.55rem 1rem .55rem 2.5rem; color:#6b7696; font-size:.87rem;">{{ getNumbering(row) }} {{ row.value }}</td>
+                <td style="padding:.55rem 1rem; font-weight:700; color:var(--brand); white-space:nowrap;">{{ formatPrice(row.price!) }}</td>
+              </template>
+
+              <!-- Group price from -->
+              <template v-else-if="row.type === 'group-price-from'">
+                <td style="padding:.55rem 1rem .55rem 2.5rem; color:#6b7696; font-size:.87rem;">{{ getNumbering(row) }} {{ row.value }}</td>
+                <td style="padding:.55rem 1rem; font-weight:700; color:var(--brand); white-space:nowrap;">от {{ formatPrice(row.price!) }}</td>
+              </template>
+
+              <!-- Row price from -->
+              <template v-else-if="row.type === 'row-price-from'">
+                <td style="padding:.65rem 1rem;">{{ getNumbering(row) }} {{ row.value }}</td>
+                <td style="padding:.65rem 1rem; font-weight:700; color:var(--brand); white-space:nowrap;">от {{ formatPrice(row.price!) }}</td>
+              </template>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import pricesRaw from "@/stores/prices.json";
+
+interface PriceRow {
+  type: string;
+  value: string;
+  price?: number;
+}
+
+const prices = pricesRaw as PriceRow[];
+
+// ── Numbering ──────────────────────────────
+const N = { n1: 0, n2: 0, n3: 0 };
+
+function getNumbering(row: PriceRow): string {
+  if (row.type === "header") {
+    N.n1++; N.n2 = 0; N.n3 = 0;
+    return `${N.n1}.`;
+  }
+  if (row.type === "row" || row.type === "row-price-from" || row.type === "group" || row.type === "group-row") {
+    N.n2++;
+    if (row.type === "group" || row.type === "group-row") N.n3 = 0;
+    return `${N.n1}.${N.n2}`;
+  }
+  if (row.type === "group-price" || row.type === "group-price-from") {
+    N.n3++;
+    return `${N.n1}.${N.n2}.${N.n3}`;
+  }
+  return "";
+}
+
+// ── Quick links ──────────────────────────
+interface QuickLink { value: string; link: string; }
+
+const quickLinks: QuickLink[] = prices
+  .map((row, i) => row.type === "header" ? { value: row.value, link: `#section-${i}` } : null)
+  .filter(Boolean) as QuickLink[];
+
+// ── Formatter ──────────────────────────
+function formatPrice(price: number): string {
+  return price.toLocaleString("ru-RU") + " сум";
+}
+</script>
